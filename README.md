@@ -63,12 +63,11 @@ Models: Omni 1.2 Flash (default) and Veo 3.1 Lite. 9:16 or 16:9, 360p or 720p, 3
 ## How it works
 
 ```mermaid
-flowchart LR
-    A["jobs.json"] -->|flowq add| B["flowq<br/>local queue (Python)"]
-    B <-->|polls over localhost| C["GrandeFlow extension<br/>(Chrome MV3)"]
-    C -->|real clicks and keys| D["Flow tab<br/>in your Chrome"]
-    D -->|Flow's Download menu| E["~/Downloads"]
-    E -->|moved and renamed| F["out/*.mp4 + log.jsonl"]
+flowchart TD
+    A["jobs.json"] -->|flowq add| B["flowq: local queue (Python)"]
+    B <-->|polls over localhost| C["GrandeFlow extension (Chrome MV3)"]
+    C -->|real clicks and keys| D["Flow tab in your own Chrome"]
+    D -->|Flow's Download menu| F["out/*.mp4 + log.jsonl"]
 ```
 
 - **No API calls, no tokens.** The extension never calls Flow's internal RPCs and never touches reCAPTCHA. Every click and keystroke is a real input event sent through `chrome.debugger`'s Input domain; Flow's page makes all of its own requests.
