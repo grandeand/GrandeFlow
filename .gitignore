@@ -1,0 +1,7 @@
+durum/
+eklenti/ayar.json
+__pycache__/
+*.pyc
+.DS_Store
+durum-*/
+cikti/

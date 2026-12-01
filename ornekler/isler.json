@@ -1,0 +1,16 @@
+{
+  "defaults": {
+    "model": "omni-1.2-flash", "aspect": "9:16", "res": "360p", "sec": 4, "count": 1, "max_kredi": 5,
+    "hedef": "cikti", "log": "cikti/log.jsonl"
+  },
+  "isler": [
+    {"id": "ornek-metin-1", "mode": "text",
+     "prompt": "A lighthouse on a rocky coast at dusk, waves breaking below, its beam slowly sweeping across the sea. Wide shot, gentle wind and surf. No people, no text on screen."},
+    {"id": "ornek-metin-2", "mode": "text",
+     "prompt": "Close-up of a tabby cat on a sunny windowsill slowly blinking, curtains moving in a light breeze. Shallow depth of field, soft afternoon light. No text on screen."},
+    {"id": "ornek-ogeler", "mode": "ingredients", "refs": ["ref/kisi.png", "ref/mekan.png"],
+     "prompt": "The person from the first reference walks into the place from the second reference and stops, glancing toward the camera. Medium wide shot, slow pan, warm light. No text on screen."},
+    {"id": "ornek-kare", "mode": "frames", "frame": "ref/baslangic.png",
+     "prompt": "She turns her head toward the camera, takes a calm breath and gives a small nod. Slow push-in, warm corridor light. No text on screen."}
+  ]
+}

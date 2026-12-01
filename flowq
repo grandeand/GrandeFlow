@@ -1,0 +1,5 @@
+#!/bin/sh
+# flowq: run the queue CLI with Homebrew's Python when it is there (the system one is 3.9, also fine)
+D="$(cd "$(dirname "$0")" && pwd -P)"
+PY=/opt/homebrew/bin/python3; [ -x "$PY" ] || PY=python3
+exec "$PY" "$D/flowq.py" "$@"
