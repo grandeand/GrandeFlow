@@ -113,7 +113,9 @@ FLOWQ_DIR=durum-hesap2 ./flowq serve
 FLOWQ_DIR=durum-hesap2 ./flowq add isler-hesap2.json
 ```
 
-O profilin Chrome'unda `~/flow-profilleri/eklenti-hesap2` yüklenir. Başka bir Chrome'un pencereleri bu profilin penceresini tamamen örterse macOS sayfayı gizli sayar (`flowq dom` → `"gorunurluk": "hidden"`): menüler ve dosya seçici açılmaz, iş `the file chooser did not open` ya da `settings panel did not open` ile düşer. Profili örtülmeye karşı şöyle aç:
+O profilin Chrome'unda `~/flow-profilleri/eklenti-hesap2` yüklenir.
+
+Her hesabın kendi portu ve durum klasörü olur (örneğin 8765 `durum`, 8766 `durum-hesap2`, 8767 `durum-hesap3`). Yeni bir hesap için profil boş bir `--user-data-dir` ile açılır. Var olan bir profil kopyalanmaz. Girişi ve eklentinin yüklenmesini (`chrome://extensions` → Geliştirici modu → Paketlenmemiş öğe yükle → kopya klasörü) bir kişi yapar. Hesabın aboneliği düşerse Flow ücretsiz kademeye geçer: hesap menüsünde günlük kredi ve "Görünür filigran" görünür. O hesapla üretim yapmadan önce menüye bakın. Başka bir Chrome'un pencereleri bu profilin penceresini tamamen örterse macOS sayfayı gizli sayar (`flowq dom` → `"gorunurluk": "hidden"`): menüler ve dosya seçici açılmaz, iş `the file chooser did not open` ya da `settings panel did not open` ile düşer. Profili örtülmeye karşı şöyle aç:
 
 ```sh
 open -na "Google Chrome" --args --user-data-dir=$HOME/flow-profilleri/hesap2 --no-first-run --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-background-timer-throttling https://flow.google.com/
