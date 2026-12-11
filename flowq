@@ -1,5 +1,10 @@
 #!/bin/sh
 # flowq: run the queue CLI with Homebrew's Python when it is there (the system one is 3.9, also fine)
 D="$(cd "$(dirname "$0")" && pwd -P)"
+# A state folder can hand its account to another machine: when it holds an executable "uzak" file, every
+# command goes there instead (the file says where; nothing else changes for the caller).
+S="${FLOWQ_DIR:-$D/durum}"
+case "$S" in /*) ;; *) S="$PWD/$S" ;; esac
+[ -x "$S/uzak" ] && exec "$S/uzak" "$@"
 PY=/opt/homebrew/bin/python3; [ -x "$PY" ] || PY=python3
 exec "$PY" "$D/flowq.py" "$@"
