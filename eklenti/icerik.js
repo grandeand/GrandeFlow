@@ -120,7 +120,16 @@
       duyurular: duyurular(), ogeler };
   }
 
-  window.__flowKopruAraclar = { bul, bekleBul, tikla, ustteki, metin, etiket, gorunur, uyu, rasgele, olay, sw, duyurular, sebepBul, domOzet };
+  // where the keyboard focus is, for the delete-key guard (saf.js tusIzinli): {tag, type, editable}
+  function odak() {
+    const a = document.activeElement;
+    return a ? { tag: a.tagName, type: a.getAttribute("type") || "", editable: !!a.isContentEditable } : null;
+  }
+  // The editing shortcuts' modifier: Cmd on macOS, Ctrl elsewhere (the kasa is Linux); the key events also carry the
+  // editing command itself (selectAll, moveToEndOfDocument)
+  const KOMUT_MOD = /Mac/i.test(navigator.platform || "") ? 4 : 2;
+
+  window.__flowKopruAraclar = { bul, bekleBul, tikla, ustteki, metin, etiket, gorunur, uyu, rasgele, olay, sw, duyurular, sebepBul, domOzet, odak, KOMUT_MOD };
 })();
 
 // ---------------------------------------------------------------- messages from the service worker
@@ -158,7 +167,12 @@
       if (!els.length) return { hata: "nothing matches " + m.tikla, dom: A.domOzet(m.kapsam) };
       await A.tikla(els[Number(m.sira || 0)] || els[0], m.tikla);
     }
-    if (m.tus) await A.sw({ t: "tus", ad: m.tus, mod: Number(m.mod || 0) });
+    if (m.tus) {   // a delete key only while the focus is in a text field (the new UI trashes a selected media item)
+      const SAF = window.__flowKopruSaf;
+      const alanda = !!SAF && SAF.yaziAlaniMi(A.odak());
+      if (SAF && SAF.yikiciMi(m.tus) && !alanda) return { hata: "refusing " + m.tus + ": the focus is not in a text field", odak: A.odak() };
+      await A.sw({ t: "tus", ad: m.tus, mod: Number(m.mod || 0), alanda });
+    }
     if (m.adim && window.__flowKopruAdim) {
       window.__flowKopruSon = undefined;
       const r = await window.__flowKopruAdim(m.adim, m);

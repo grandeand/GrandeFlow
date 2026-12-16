@@ -2,6 +2,25 @@
 
 - 28 Kasım 2026: eklentinin adı GrandeFlow oldu (manifest adı ve araç çubuğu başlığı). Klasör `flow-kopru/` ve komut `flowq` aynı.
 
+## 0.4.0 (16 Aralık 2026)
+
+Amaç: Flow'un yeni "ajan" arayüzünde (Google'ın 15-16 Aralık'ta Ultra hesapta açtığı tasarım) işler eskisi gibi kuyruktan gitsin; eski arayüz de çalışmaya devam etsin.
+
+- **Arayüz tanıma (`is.js` `arayuz`, `saf.js` `arayuzTuru`):** Sayfada yeni tasarımın işaretlerinden biri varsa ("Agent settings" düğmesi, "Projede gezinme" sütunu, sohbet bağlantısı, doğrudan komut çipi ya da ayar hapı) yeni yol, hiçbiri yokken eski çubuğun ayar çipi varsa eski yol. İlk sürümde yalnız ajan düğmesine ve `/chat/new` bağlantısına bakılıyordu. Canlıda ilk doğrudan üretimden sonra ikisi de kayboldu (bağlantı açılan sohbete döndü). Ayar hapı da eski düğmenin adını taşıdığı için sonraki iş eski yola girdi ve "settings panel did not open" ile kredisiz düştü. Şimdi işaretler bu yüzden geniş.
+- **Doğrudan üretim (`gonderAjan`):** İş ajana hiç gitmez. Kutu temizlenir, `/video` (frames: `/animate`) seçilir, ayar hapının panelinde en-boy, model, süre, çözünürlük ve sayı ayarlanır, fiyat okunur, öğeler eklenir, istem yazılır. "Oluşturmaya başla"dan hemen önce çip ve hap (model, süre, sayı) bir daha denetlenir. `max_kredi` varken fiyat okunamazsa iş gönderilmez.
+- **Veo 3.1 Lite:** Yeni panelde süre kaydırıcı değil 4/6/8 sn düğmeleri, çözünürlük satırı yok. Süre düğmeyle seçilir; `res` 720p değilse iş `ui_drift` ile durur.
+- **Başka projeden karakter (`karakter_projesi`):** Seçicinin sol üstündeki proje listesinden o proje seçilir, karakter oradan eklenir. Seçici son projeyi hatırladığı için her açılışta proje yeniden seçilir (yüklemeler ve frames dahil). Eski arayüzde alan reddedilir. `flowq.py` alanı denetler ve eklentiye verir. Bu alanı taşıyan iş kurtarmada yeni projeye taşınabilir.
+- **Silme tuşu koruması:** Yeni arayüzde odak ızgaradayken Backspace/Delete seçili medyayı çöp kutusuna taşıyor. Backspace, Delete ve select-all/delete/cut komutları artık yalnız odak bir yazı alanındayken gönderilir: içerik betiği denetler, servis çalışanı da onaysız geleni reddeder. "Tümünü seç" kısayolu platforma göre seçilir (macOS'ta Cmd, Linux'ta Ctrl); önceden her yerde Cmd gönderiliyordu.
+- **İstem kuralı:** `@` içeren ya da `/` ile başlayan istem reddedilir (yeni kutuda biri seçiciyi, öbürü komut listesini açıyor).
+- **Yeni arayüzde dokunulmayanlar:** Ayarlar penceresi (ajan anahtarı orada) hiç açılmaz. Yeni proje ana sayfanın Projeler sekmesinden açılır. Mola sırasında karoya tıklanmaz, üzerine gelinir. Tanıtım ve değişiklik günlüğü pencereleri "Atla"/"Başlayın" ile kapatılır.
+- **Geliştirme adımları:** `flowq dene --adim arayuz | kesif | ajanTemizle | ajanMod | ajanAyarla | ajanProje`. Hiçbiri üretim başlatmaz.
+- **Testler:** Saf yardımcılar `eklenti/saf.js` dosyasına taşındı (`test_saf.js`, node; `test_flowq` node varsa onu da çalıştırır). `python3 -m unittest test_flowq`: 21 test geçti.
+- **Canlı test (Ultra hesap, yeni proje, Omni 1.2 Flash, 9:16, 360p, 4 sn, x1):**
+  - Kredisiz denemeler: üç `kuru` iş (metin, başka projedeki karakterle ingredients, frames) geçti. Var olan bir karo menüden yeniden indirildi (High, 360x640, 4,0 sn). `karakter-kur` değişmeden çalıştı: yeni karakter sayfasından test karakteri kuruldu, `--oku` var olan bir karakteri okudu.
+  - Kredili işler, her biri 4 kredi: `text` 42 sn, `ingredients` (karakter başka projeden) 47 sn, `frames` 40 sn. Üçü de menüden indi: High profil, 360x640, 4,0 sn. Frames'in ilk karesi verilen resme 29,8 dB PSNR ile yakın. İlk karakter denemesi yukarıdaki tanıma hatasıyla kredisiz düştü.
+  - Toplam 12 kredi.
+- **Doğrulanmayan:** Eski arayüz bu sürümde canlıda denenmedi (ücretsiz hesaplar o tasarımda; kod yolu 0.3.7 ile neredeyse aynı). Veo 3.1 Lite işi gönderilmedi, yalnız paneli ayarlandı. Yeni proje açma ana sayfadaki aynı seçicilerle elle denendi, işin kendisiyle denenmedi.
+
 ## 0.3.7 (1 Aralık 2026)
 
 Amaç: oynatıcının küçültülmüş kopyası bir daha inmesin.

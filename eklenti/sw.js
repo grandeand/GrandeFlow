@@ -294,7 +294,15 @@ chrome.runtime.onMessage.addListener((m, sender, cevap) => {
       case "tekerlek": await cdp(tabId, "Input.dispatchMouseEvent", { type: "mouseWheel", x: m.x, y: m.y, deltaX: 0, deltaY: m.dy }); return { ok: true };
       case "uzerine": await cdp(tabId, "Input.dispatchMouseEvent", { type: "mouseMoved", x: m.x, y: m.y, button: "none" }); return { ok: true };
       case "yaz": await yaz(tabId, m.metin); return { ok: true };
-      case "tus": await tus(tabId, m.ad, m.mod || 0, m.komut); return { ok: true };
+      case "tus": {
+        // keys that delete go out only when the content script saw the focus in a text field: in the new Flow UI
+        // Backspace/Delete with a media item selected moves it to the trash (Dec 16)
+        const yikici = m.ad === "Backspace" || m.ad === "Delete" ||
+          (m.komut || []).some((k) => /^(selectAll|delete|cut)/i.test(k));
+        if (yikici && !m.alanda) return { hata: "refused " + m.ad + ": the focus is not in a text field" };
+        await tus(tabId, m.ad, m.mod || 0, m.komut);
+        return { ok: true };
+      }
       case "uyu": await uyu(m.ms); return { ok: true };   // a sleep that page timer throttling cannot stretch
       case "girdi": {
         const r = await api(`/api/is/${encodeURIComponent(m.id)}/girdi/${m.k}`);

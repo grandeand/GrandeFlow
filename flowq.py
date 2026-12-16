@@ -43,7 +43,11 @@ A job: {"id", "mode": text|ingredients|frames, "prompt", "refs": [png..] (ingred
         "model": "omni-1.2-flash", "aspect": "9:16", "res": "360p"|"720p", "sec": 3-15, "count": 1-4,
         "project": <Flow project id or url, optional>, "hedef": <folder>, "log": <log.jsonl>, "clip", "take",
         "ad": <file name base>, "profile": <label for the log>, "max_kredi": <refuse if Flow shows a higher price>,
-        "indir": "orijinal" | "720p" (Flow's upscaled download) | "kaynak" (the tile's video source, no menu)}   -- see KULLANIM.md
+        "indir": "orijinal" | "720p" (Flow's upscaled download) | "kaynak" (the tile's video source, no menu),
+        "karakterler": [Flow character names] (ingredients), "karakter_projesi": <title of the Flow project the
+        characters live in, when it is not the job's project; new Flow UI only>}   -- see KULLANIM.md
+The extension finds out which Flow UI the page has: the classic bottom bar, or (Dec 2026) the agent composer, where
+jobs go out through its direct /video (/animate for frames) commands and never through the agent.
 """
 import fcntl
 import json
@@ -59,7 +63,7 @@ import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-SURUM = "0.3.7"
+SURUM = "0.4.0"
 ROOT = os.path.dirname(os.path.realpath(__file__))
 DURUM = os.path.abspath(os.environ.get("FLOWQ_DIR") or os.path.join(ROOT, "durum"))  # the browser needs absolute upload paths
 EKLENTI = os.path.join(ROOT, "eklenti")
@@ -181,8 +185,8 @@ def engel_kaydi(k, ayrinti=""):
     n = k.get("engel_sayisi", 0) + 1
     k["engel_sayisi"] = n
     for q in k["isler"].values():   # the recovery moves the queue to a fresh project, except jobs that pick
-        # Flow characters: a character lives in one project only, so those jobs stay where it is
-        if q["durum"] == "queued" and q.get("project") and not q.get("karakterler"):
+        # Flow characters from their own project (a job with karakter_projesi picks them from any project: it moves)
+        if q["durum"] == "queued" and q.get("project") and (not q.get("karakterler") or q.get("karakter_projesi")):
             q["project_eski"], q["project"] = q["project"], None
     if n > len(AYAR["yoklama_bekle"]):
         k["kurtarma"] = None
@@ -268,6 +272,8 @@ def is_normalle(j, varsayilan, taban):
     prompt = " ".join(str(j.get("prompt", "")).split())
     if not prompt:
         hata.append(f"{jid}: empty prompt")
+    elif istem_sorunu(prompt):
+        hata.append(f"{jid}: {istem_sorunu(prompt)}")
 
     def mutlak(p):
         p = os.path.expanduser(str(p))
@@ -281,6 +287,11 @@ def is_normalle(j, varsayilan, taban):
         hata.append(f"{jid}: frames needs a frame (start image)")
     if mod != "ingredients" and j.get("karakterler"):
         hata.append(f"{jid}: characters work in ingredients mode only (the extension picks them nowhere else)")
+    kproje = " ".join(str(j.get("karakter_projesi") or "").split())
+    if kproje and not j.get("karakterler"):
+        hata.append(f"{jid}: karakter_projesi without karakterler")
+    if len(kproje) > 120:
+        hata.append(f"{jid}: karakter_projesi is too long (the project's title as Flow shows it)")
     for p in refs + ([frame] if frame else []):
         if not os.path.isfile(p):
             hata.append(f"{jid}: no such file {p}")
@@ -313,8 +324,17 @@ def is_normalle(j, varsayilan, taban):
            "project": proje or None, "hedef": hedef, "log": log, "clip": j.get("clip"), "take": j.get("take"),
            "ad": j.get("ad"), "profile": j.get("profile") or AYAR["profil"], "max_kredi": j.get("max_kredi"),
            "indir": indir, "kuru": bool(j.get("kuru")),
-           "karakterler": [str(x) for x in j.get("karakterler", [])]}
+           "karakterler": [str(x) for x in j.get("karakterler", [])], "karakter_projesi": kproje or None}
     return out, hata
+
+
+def istem_sorunu(prompt):
+    """A prompt Flow's composer would turn into something else (same rule as eklenti/saf.js istemSorunu)."""
+    if "@" in prompt:
+        return "the prompt holds '@' (Flow opens its asset picker on it); write 'at' instead"
+    if prompt.lstrip().startswith("/"):
+        return "the prompt starts with '/' (Flow opens its command list on it)"
+    return None
 
 
 # ---------------------------------------------------------------- queue operations (all under Kilit)

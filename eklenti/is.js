@@ -50,7 +50,19 @@
     [...kapsam.querySelectorAll(secici)].filter((el) => gorunur(el) && ikonlar(el).includes(ad));
   const secili = (el) => !!el && (el.getAttribute("aria-checked") === "true" || el.getAttribute("aria-pressed") === "true");
   const ilk = (secici, kapsam = document) => [...kapsam.querySelectorAll(secici)].find(gorunur) || null;
-  const tus = (ad, mod = 0, komut) => sw({ t: "tus", ad, mod, komut });
+  const SAF = window.__flowKopruSaf;
+  // every key goes through here: a key that deletes (Backspace, Delete, select-all) only while the focus is in a
+  // text field. In the new Flow UI Backspace with a media item selected moves it to the trash (live, Dec 16); the
+  // service worker refuses such a key without this check too.
+  async function tus(ad, mod = 0, komut) {
+    const odak = A.odak();
+    const alanda = SAF.yaziAlaniMi(odak);
+    if (SAF.yikiciMi(ad, komut) && !alanda)
+      throw new Hata("ui_drift", `refusing ${ad}${komut ? " (" + komut.join(",") + ")" : ""}: the focus is on ${odak ? odak.tag : "nothing"}, not in a text field`);
+    const r = await sw({ t: "tus", ad, mod, komut, alanda });
+    if (r && r.hata) throw new Hata("ui_drift", r.hata);
+    return r;
+  }
   const duz = (s) => (s || "").replace(/\s+/g, " ").trim();
   const panelde = (els) => els.filter((e) => e.closest(S.panel));
   const editor = () => ilk(S.editor);
@@ -60,7 +72,8 @@
   class Hata extends Error { constructor(sebep, ayrinti) { super(sebep + ": " + ayrinti); this.sebep = sebep; this.ayrinti = ayrinti; } }
 
   // an open settings pane, menu or picker (a stacked model menu needs two Escapes)
-  const kaplamaAcik = () => [...document.querySelectorAll(S.panel + " [role=radiogroup], " + S.panel + " [role=menuitem], [role=menu], " + S.panel + " " + S.ogeListesi)].some(gorunur);
+  const kaplamaAcik = () => [...document.querySelectorAll(S.panel + " [role=radiogroup], " + S.panel + " [role=menuitem], [role=menu], " + S.panel + " " + S.ogeListesi +
+    ", .direct-command-options, .agent-settings-popover")].some(gorunur);
   async function kaplamalariKapat() {
     for (let i = 0; i < 4 && kaplamaAcik(); i++) {
       await tus("Escape");
@@ -71,16 +84,22 @@
 
   // things that sit on the composer: a first-visit dialog, the cookie bar, agent mode
   async function engelleriKaldir() {
-    const d = [...document.querySelectorAll("[role=dialog]")].find(gorunur);
-    if (d) {
+    for (let i = 0; i < 6; i++) {   // the new UI's walkthrough has five steps; anything else closes in one go
+      const d = [...document.querySelectorAll("[role=dialog]")].find(gorunur);
+      if (!d) break;
       if (/rights to use|necessary rights|kullanma hak|gerekli haklar/i.test(metin(d)))
         throw new Hata("consent", "Flow asks to confirm the rights to the uploaded image (once per account): " + metin(d).slice(0, 160));
-      const kapat = ikonlu("close", d, "button")[0];
+      // new UI (live, Dec 16): the "what's new" walkthrough (Sonraki / Atla / Bitti) and the changelog (Başlayın)
+      const gec = d.matches(".walkthrough-dialog, #changelog-dialog") &&
+        bul(/^(Atla|Skip|Bitti|Done|Başlayın|Get started)$/i, d, "button")[0];
+      const kapat = gec || ikonlu("close", d, "button")[0];
       if (kapat) await tikla(kapat, "dialog close"); else await tus("Escape");
       await uyu(600);
+      if (!gec) break;
     }
     const c = ilk(S.cerez);
     if (c) { await tikla(c, "cookie bar"); await uyu(500); }
+    if (arayuz() === "ajan") return;   // the new UI's agent is Grande's choice: never switched off here
     const ajan = ilk(S.ajanAcik);
     if (ajan) {
       await tikla(ajan, "agent mode off");
@@ -153,14 +172,16 @@
     return sayi.length === 1 ? Number(sayi[0]) : null;
   }
 
+  // the real input is transparent: do not ask for visibility (new UI: the range input inside the open panel)
+  const sureGirdisi = () => document.querySelector(S.sure) || [...document.querySelectorAll(S.panel + " input[type=range]")][0] || null;
   async function sureAyarla(sn) {
-    const s = document.querySelector(S.sure);   // the real input is transparent: do not ask for visibility
+    const s = sureGirdisi();
     if (!s) throw new Hata("ui_drift", "no length slider");
     const min = Number(s.min || 0), max = Number(s.max || 12);
     const hedef = Math.max(min, Math.min(max, sn - 3 + min));
-    const deger = () => Number(document.querySelector(S.sure).value);
+    const deger = () => Number(sureGirdisi().value);
     if (deger() !== hedef) {
-      const topuz = ilk(S.sureTopuz) || s.closest("mat-slider");
+      const topuz = ilk(S.sureTopuz) || s.closest("mat-slider") || s.parentElement;
       await tikla(topuz, "length slider");   // a real click on the knob focuses it; the arrow keys walk the value
       for (let i = 0; i < 20 && deger() !== hedef; i++) {
         await tus(deger() < hedef ? "ArrowRight" : "ArrowLeft");
@@ -210,6 +231,7 @@
   }
 
   function bagliCipler() {
+    if (arayuz() === "ajan") return ekliOgeler();
     const kutu = document.querySelector("flow-prompt-box") || document;
     return [...new Set(kutu.querySelectorAll(S.cip))].filter(gorunur);
   }
@@ -242,7 +264,7 @@
     const ara = panelde([...document.querySelectorAll(S.ogeAra)].filter(gorunur))[0];
     if (!ara) return false;
     await tikla(ara, "asset search");
-    await tus("a", 4, ["selectAll"]);
+    await tus("a", A.KOMUT_MOD, ["selectAll"]);
     await tus("Backspace", 0, ["deleteBackward"]);
     await sw({ t: "yaz", metin: isim });
     await uyu(rasgele(1200, 2000));
@@ -251,7 +273,7 @@
 
   // pick a row of the picker by name, then "İsteme ekle". A new upload: wait for its thumbnail (live: an open picker
   // never refreshes it, so the picker is closed and opened again). An earlier upload or a character: search for it.
-  async function satiriSec(isim, acici, { yeni = true, ikon = "dashboard", tam = false } = {}) {
+  async function satiriSec(isim, acici, { yeni = true, ikon = "dashboard", tam = false } = {}) {   // acici: opens the picker (new UI: on the right project)
     let satir = null;
     for (const son = Date.now() + (yeni ? 120000 : 45000); Date.now() < son && !satir;) {
       await acici();
@@ -292,13 +314,21 @@
   async function ogeleriEkle(is) {
     const plan = is.ref_plan && is.ref_plan.length ? is.ref_plan
       : (is.yukle_refs && is.yukle_refs.length ? is.yukle_refs : is.refs).map((y) => ({ kok: kokAd(y), yol: y, var: false }));
-    const acici = async () => {
-      if (seciciAcik()) return;
-      const b = ilk(S.ekle);
-      if (!b) throw new Hata("ui_drift", "no add-ingredients button in the prompt box");
-      await tikla(b, "add ingredients");
-      if (!(await bekleBul(seciciAcik, 8000))) throw new Hata("ui_drift", "the ingredients picker did not open");
+    // new UI: the picker shows one project at a time (its list at the top left remembers the last one): the job's
+    // own project for uploads and references, karakter_projesi for characters that live in another project
+    const yeniArayuz = arayuz() === "ajan";
+    if (is.karakter_projesi && !yeniArayuz) throw new Hata("upload", "karakter_projesi needs the new Flow UI (its picker lists other projects)");
+    const buProje = yeniArayuz ? projeBasligi() : null;
+    const acici = async (proje = buProje) => {
+      if (!seciciAcik()) {
+        const b = yeniArayuz ? besteciDugmeleri().find((x) => x.matches(S.ekle)) : ilk(S.ekle);
+        if (!b) throw new Hata("ui_drift", "no add-ingredients button in the prompt box");
+        await tikla(b, "add ingredients");
+        if (!(await bekleBul(seciciAcik, 8000))) throw new Hata("ui_drift", "the ingredients picker did not open");
+      }
+      if (yeniArayuz && proje) await projeSec(proje);
     };
+    const karakterAcici = () => acici(is.karakter_projesi || buProje);
     const kaydet = (xs) => sw({ t: "yuklendi", proje: projeKimligi(), kayitlar: xs.filter((x) => x.sha1).map((x) => ({ sha1: x.sha1, kok: x.kok })) });
     const once = bagliCipler().length;
     const yeni = plan.filter((x) => !x.var);
@@ -310,8 +340,8 @@
       await kaydet(yeni);
     }
     let n = 0;
-    const ekle = async (isim, secenek) => {
-      await satiriSec(isim, acici, secenek);
+    const ekle = async (isim, secenek, ac = acici) => {
+      await satiriSec(isim, () => ac(), secenek);
       n++;
       if (!(await bekleBul(() => bagliCipler().length >= once + n, 8000, 300))) throw new Hata("upload", isim + " did not attach");
       await kaplamalariKapat();
@@ -329,7 +359,7 @@
         await ekle(x.kok, { yeni: true, ikon: "dashboard" });
       }
     }
-    for (const ad of is.karakterler || []) await ekle(ad, { yeni: false, ikon: "accessibility_new", tam: true });
+    for (const ad of is.karakterler || []) await ekle(ad, { yeni: false, ikon: "accessibility_new", tam: true }, karakterAcici);
     if ((is.karakterler || []).length) await olay("characters attached", { id: is.id, cipler: cipOzeti() });
     if (!(await bekleBul(() => bagliCipler().every(cipHazir), 60000, 1000))) throw new Hata("upload", "a reference is still uploading");
     if (bagliCipler().length !== once + n) throw new Hata("upload", `${bagliCipler().length} chips, wanted ${once + n}`);
@@ -362,7 +392,7 @@
     const e = await bekleBul(editor, 8000);
     if (!e) throw new Hata("ui_drift", "no prompt box");
     await tikla(e, "prompt box");
-    await tus("ArrowDown", 4, ["moveToEndOfDocument"]);   // after reference chips, never over them
+    await tus("ArrowDown", A.KOMUT_MOD, ["moveToEndOfDocument"]);   // after reference chips, never over them
     const metinKismi = () => duz([...editor().childNodes].map((n) => n.textContent).join(" "));
     const oncesi = metinKismi();
     await sw({ t: "yaz", metin: (oncesi ? " " : "") + prompt });
@@ -381,7 +411,7 @@
     if (bagliCipler().length) throw new Hata("ui_drift", "reference chips stay after clearing");
     if (!duz(editor().innerText)) return;
     await tikla(e, "prompt box");
-    await tus("a", 4, ["selectAll"]);
+    await tus("a", A.KOMUT_MOD, ["selectAll"]);
     await uyu(150);
     await tus("Backspace", 0, ["deleteBackward"]);
     await uyu(300);
@@ -693,11 +723,301 @@
     return { hata: "download through the tile menu failed: " + son };
   }
 
+  // ================================================================ the new Flow UI (agent composer, Dec 2026)
+  // Google switched the Ultra account to it on Dec 15-16 (Settings > Genel > "Yeni Flow ajanını kullan", which stays
+  // as Grande set it: never touched here). The bottom generation bar is gone: the project page has one composer for
+  // Flow's agent. Typing "/" there opens "Direct generation · skips agent": /image, /video, /animate. /video puts a
+  // "Video" chip in the composer and a settings pill ("Omni 1.2 Flash ▯ 4 sn. x1") whose panel is the old settings
+  // panel without the Video/Frames/Ingredients rows. Jobs go out only through that direct path; the agent is never
+  // asked. "+" and "@" open the asset picker, which can pick from other projects (a project list at its top left).
+
+  const Y = {
+    ajanAyar: 'button[aria-label^="Agent settings"], button[aria-label^="Ajan ayarları"]',                    // live
+    sohbetLink: 'a[href*="/project/"][href*="/chat/"]',                                                        // live: /chat/new, then /chat/<id>
+    dogrudan: "flow-direct-command-chip, .direct-settings-summary, flow-agent-settings-popover",                // live
+    ajanRay: "mat-nav-list[aria-label='Projede gezinme'], mat-nav-list[aria-label='Project navigation']",      // live
+    komutSecenek: "button.direct-command-option, .direct-command-options [role=option]",                       // live
+    anaSekmeler: ".home-tabs-bar, [role=tablist][aria-label='Ana sayfa bölümleri']",                         // live
+    projelerSekmesi: "[role=tab][id$='-tab-projects']",                                                        // live
+    yeniProje: "button.projects-grid-new-project-button",                                                      // live
+    railBaslik: "mat-nav-list input.editable-text-input",                                                     // live: the project's title
+    projeSecici: "mat-select.sidebar-project-selector, [role=combobox][aria-label='Proje seçin'], [role=combobox][aria-label='Select project']", // live (picker)
+    modCip: "flow-direct-command-chip .direct-command-chip",                                                   // live: icon + "Video"
+    modKaldir: "button.direct-command-chip-remove",                                                            // live: "Komutu kaldır"
+    aralik: "input[type=range]",
+  };
+  // the direct-generation commands and the icon of the chip each one leaves in the composer
+  const MOD = { video: { komut: "/video", ikon: "videocam" }, animate: { komut: "/animate", ikon: "motion_blur" }, image: { komut: "/image", ikon: "image" } };
+
+  function arayuz() {
+    return SAF.arayuzTuru({ ajanAyar: !!ilk(Y.ajanAyar), sohbetLink: !!document.querySelector(Y.sohbetLink),
+      dogrudan: !!document.querySelector(Y.dogrudan), ajanRay: !!document.querySelector(Y.ajanRay), ayarTetik: !!ilk(S.ayar) });
+  }
+  const yeniAnaSayfa = () => !projeKimligi() && !!document.querySelector(Y.anaSekmeler);
+  const projeBasligi = () => { const i = document.querySelector(Y.railBaslik); return i ? duz(i.value) : ""; };
+
+  // the composer: the nearest box around the prompt that also holds the submit button
+  function besteci() {
+    const e = editor();
+    for (let el = e && e.parentElement; el && el !== document.body; el = el.parentElement)
+      if (el.querySelector(S.uret)) return el;
+    return null;
+  }
+  const besteciDugmeleri = () => { const b = besteci(); return b ? [...b.querySelectorAll("button,[role=button]")].filter(gorunur) : []; };
+
+  // the chip a direct command leaves (live: flow-direct-command-chip with the command's icon and a remove button);
+  // the icon search below is the fallback for a renamed element (the "+" button, the pill and Generate are no chips)
+  function modCipi(tur) {
+    const b = besteci();
+    if (!b) return null;
+    for (const c of b.querySelectorAll(Y.modCip)) if (gorunur(c) && ikonlar(c).includes(MOD[tur].ikon)) return c;
+    for (const i of b.querySelectorAll(S.ikon)) {
+      if ((i.textContent || "").trim() !== MOD[tur].ikon || !gorunur(i)) continue;
+      const c = i.closest("button,[role=button],[class*=chip],[class*=Chip]") || i.parentElement;
+      if (c && b.contains(c) && !c.matches(S.uret) && !c.matches(Y.ajanAyar) && !c.querySelector("img") && !c.closest(EK)) return c;
+    }
+    return null;
+  }
+  const hangiMod = () => Object.keys(MOD).find((t) => modCipi(t)) || null;
+
+  async function modCipiniKaldir(tur) {
+    const c = modCipi(tur);
+    if (!c) return;
+    const x = ilk(Y.modKaldir, c) || ikonlu("close", c.closest("[class*=chip],[class*=Chip]") || c, "button,[role=button]")[0] ||
+      (c.parentElement ? ikonlu("close", c.parentElement, "button,[role=button]").find((b) => b !== ilk(S.temizle)) : null);
+    if (!x) throw new Hata("ui_drift", "no remove button on the " + tur + " chip");
+    await tikla(x, "remove " + tur + " chip");
+    if (!(await bekleBul(() => !modCipi(tur), 3000, 200))) throw new Hata("ui_drift", "the " + tur + " chip stays");
+  }
+
+  // pictures and characters attached to the composer (outside the text) and @-mentions inside it
+  const EK = "flow-image-ingredient-chip button.chip-container, flow-character-ingredient-chip button, flow-ingredient-bar button.chip-container, " +
+    "[class*=ingredient-chip], [class*=attachment-chip], [class*=reference-chip], .mention-chip, [data-entity-id]";
+  function ekliOgeler() {
+    const b = besteci();
+    if (!b) return [];
+    const out = [...new Set(b.querySelectorAll(EK))].filter((c) => gorunur(c) && !c.contains(editor()));
+    return out.filter((c) => !out.some((d) => d !== c && d.contains(c)));   // outermost only
+  }
+
+  // an empty prompt; with tut, the direct-mode chip of that kind stays (any other kind goes)
+  async function metniSil() {
+    const e = editor();
+    await tikla(e, "prompt box");
+    if (!e.contains(document.activeElement) && document.activeElement !== e) throw new Hata("ui_drift", "the prompt box did not take the focus");
+    await tus("a", A.KOMUT_MOD, ["selectAll"]);
+    await uyu(150);
+    await tus("Backspace", 0, ["deleteBackward"]);
+    await uyu(300);
+  }
+  async function besteciyiTemizle(tut) {
+    if (!(await bekleBul(editor, 8000))) throw new Hata("ui_drift", "no prompt box");
+    const temizle = () => besteciDugmeleri().find((b) => b.matches(S.temizle));
+    if (temizle() && (duz(editor().innerText) || ekliOgeler().length)) {
+      await tikla(temizle(), "clear prompt");
+      await bekleBul(() => !duz(editor().innerText) && !ekliOgeler().length, 3000, 200);
+    }
+    for (const t of Object.keys(MOD)) if (t !== tut) await modCipiniKaldir(t);
+    if (duz(editor().innerText)) await metniSil();
+    if (duz(editor().innerText)) throw new Hata("ui_drift", "could not clear the prompt box");
+    if (ekliOgeler().length) throw new Hata("ui_drift", "attachments stay in the composer after clearing");
+  }
+
+  // "/" then the command; the "/" itself leaves the text when the command is picked
+  const komutSecenegi = (tur) => [...document.querySelectorAll(Y.komutSecenek)].find((o) => gorunur(o) &&
+    new RegExp("(^|\\s)" + MOD[tur].komut + "\\b", "i").test(duz(metin(o))));
+  async function dogrudanMod(tur) {
+    if (modCipi(tur)) return;
+    if (duz(editor().innerText)) throw new Hata("ui_drift", "the prompt box is not empty before the / command");
+    await tikla(editor(), "prompt box");
+    await sw({ t: "yaz", metin: "/" });
+    let o = await bekleBul(() => komutSecenegi(tur), 4000, 200);
+    if (!o) throw new Hata("ui_drift", "the / command list did not show " + MOD[tur].komut);
+    await uyu(rasgele(300, 700));
+    await tikla(o, "command " + MOD[tur].komut);
+    if (!(await bekleBul(() => modCipi(tur), 6000, 200))) throw new Hata("ui_drift", "no " + tur + " chip after " + MOD[tur].komut);
+    await uyu(rasgele(400, 800));
+    if (duz(editor().innerText)) await metniSil();   // a "/" left behind
+    if (!modCipi(tur)) throw new Hata("ui_drift", "the " + tur + " chip went away with the text");
+  }
+
+  // ---- the settings pill and its panel
+  const pilDugmesi = () => besteciDugmeleri().find((x) => /omni|veo/i.test(metin(x)) && /(^|\s)x[1-4](\s|$)/i.test(duz(metin(x)))) || null;
+  const panelSecenekleri = () => panelde([...document.querySelectorAll("[role=radio], mat-button-toggle button, button[aria-pressed]")].filter(gorunur));
+  const panelSecenegi = (re) => () => panelSecenekleri().find((e) => re.test(duz(metin(e))));
+  const pilPaneliAcik = () => panelSecenekleri().some((e) => /^x[1-4]$/.test(duz(metin(e))));
+
+  async function pilPaneli() {
+    for (let d = 0; d < 2; d++) {
+      if (pilPaneliAcik()) return;
+      const p = pilDugmesi();
+      if (!p) throw new Hata("ui_drift", "no settings pill in the composer");
+      await tikla(p, "settings pill");
+      if (await bekleBul(pilPaneliAcik, 3000, 200)) return;
+      await kaplamalariKapat();
+    }
+    throw new Hata("ui_drift", "the settings pill's panel did not open");
+  }
+
+  // the panel's text for the quote: Flow's own cost label first, then the smallest panel element that reads as one
+  function fiyatOkuAjan() {
+    const etiket = ilk(S.fiyat);
+    if (etiket) { const f = SAF.fiyatMetni(metin(etiket)); if (f != null) return f; }
+    const adaylar = panelde([...document.querySelectorAll("div,p,span,a,label")].filter(gorunur))
+      .filter((e) => /kredi|credit/i.test(metin(e)) && metin(e).length < 120)
+      .sort((a, b) => metin(a).length - metin(b).length);
+    for (const e of adaylar) { const f = SAF.fiyatMetni(metin(e)); if (f != null) return f; }
+    return null;
+  }
+
+  async function ayarlaAjan(is) {
+    await pilPaneli();
+    const asp = () => (IKON[is.aspect] && panelde(ikonlu(IKON[is.aspect], document, "[role=radio],button"))[0]) ||
+      panelSecenegi(new RegExp("(^|\\s)" + is.aspect + "(\\s|$)"))();
+    await radyo(asp, is.aspect);
+    // model before length (the length row depends on the model)
+    const re = SAF.modelRe(is.model);
+    const mt = () => ilk(S.model) || panelde(bul(/omni|veo/i, document, "button,[role=combobox],mat-select"))
+      .find((b) => !/^x[1-4]$/.test(duz(metin(b))));
+    if (!mt()) throw new Hata("ui_drift", "no model picker in the panel");
+    if (!re.test(metin(mt()))) {
+      await tikla(mt(), "model picker");
+      const satir = await bekleBul(() => [...document.querySelectorAll(S.menuOge + ", [role=menuitem], mat-option, [role=listbox] [role=option]")]
+        .filter((e) => gorunur(e) && re.test(metin(e)) && !/lower priority|düşük öncelik/i.test(metin(e))), 3000);
+      if (!satir) throw new Hata("ui_drift", "model " + is.model + " is not in the list");
+      await tikla(satir[0], "model " + is.model);
+      if (!(await bekleBul(() => mt() && re.test(metin(mt())), 3000))) throw new Hata("ui_drift", "model did not change");
+      await uyu(400);
+      if (!pilPaneliAcik()) await pilPaneli();   // a model menu may close the panel with it
+    }
+    // length: Omni has a slider; Veo 3.1 Lite has 4/6/8 s toggles and no resolution row (live, Dec 16)
+    if (sureGirdisi()) await sureAyarla(is.sec);
+    else if (panelSecenekleri().some((e) => /^\d{1,2}\s?(sn|s|sec)\b/i.test(duz(metin(e))))) {
+      const sd = panelSecenegi(new RegExp("^" + is.sec + "\\s?(sn|s|sec)\\b", "i"));
+      if (!sd()) throw new Hata("ui_drift", `${is.model} has no ${is.sec} s choice here`);
+      await radyo(sd, is.sec + " s");
+    } else throw new Hata("ui_drift", "no length setting in the panel");
+    if (panelSecenekleri().some((e) => /^(360p|480p|720p|1080p)\b/i.test(duz(metin(e)))))
+      await radyo(panelSecenegi(new RegExp("^" + is.res + "\\b")), is.res);
+    else if (is.res !== "720p") throw new Hata("ui_drift", `${is.model} has no resolution choice here; set the job's res to 720p`);
+    await radyo(panelSecenegi(new RegExp("^x" + is.count + "$")), "x" + is.count);
+    await uyu(600);
+    const fiyat = fiyatOkuAjan();
+    await kaplamalariKapat();
+    return fiyat;
+  }
+
+  // ---- the asset picker's project list (it remembers the last project: set it on every open)
+  const seciciPaneli = () => { const r = ilk(S.ogeListesi) || yukleDugmesi() || panelde([...document.querySelectorAll(S.ogeAra)].filter(gorunur))[0]; return r ? r.closest(S.panel) : null; };
+  function projeListesiDugmesi() {
+    const p = seciciPaneli();
+    if (!p) return null;
+    const canli = ilk(Y.projeSecici, p);
+    if (canli) return canli;
+    return [...p.querySelectorAll("mat-select,[role=combobox],button[aria-haspopup]")].filter(gorunur)
+      .find((b) => !/^(en son|en eski|newest|oldest|ad|name)\b/i.test(duz(metin(b)).replace(/arrow_drop_down|expand_more/g, "").trim()) && !b.matches(S.ogeListesi)) || null;
+  }
+  const secilenProje = () => { const b = projeListesiDugmesi(); return b ? duz(metin(b)).replace(/\s*(arrow_drop_down|arrow_drop_up|expand_more|expand_less)\s*/g, " ").trim() : null; };
+
+  async function projeSec(ad) {
+    if (!ad) return;
+    const b = await bekleBul(projeListesiDugmesi, 5000, 250);   // live: it shows up a moment after the picker
+    if (!b) throw new Hata("upload", "the picker has no project list (characters from another project need it)");
+    if (secilenProje() && secilenProje().toLowerCase() === duz(ad).toLowerCase()) return;
+    await tikla(b, "picker project list");
+    const secenekler = () => [...document.querySelectorAll("mat-option,[role=option],[role=menuitem],[role=menuitemradio]")]
+      .filter((e) => gorunur(e) && !e.matches(S.ogeListesi) && !e.closest(".direct-command-options"));
+    const liste = await bekleBul(secenekler, 4000, 250);
+    if (!liste) throw new Hata("upload", "the picker's project list did not open");
+    const i = SAF.projeSecenegi(liste.map((e) => ({ metin: metin(e), kimlik: ((e.querySelector("a[href*='/project/']") || e).getAttribute("href") || "").split("/project/")[1] })), ad);
+    if (i < 0) { await tus("Escape"); throw new Hata("upload", `no project "${ad}" in the picker's list (it shows: ${liste.slice(0, 12).map((e) => duz(metin(e))).join(" | ")})`); }
+    await tikla(liste[i], "picker project " + ad);
+    if (!(await bekleBul(() => (secilenProje() || "").toLowerCase() === duz(ad).toLowerCase(), 5000, 250)))
+      throw new Hata("upload", "the picker did not switch to project " + ad);
+    await uyu(rasgele(700, 1200));
+  }
+
+  // ---- the new project from the home page: the Projeler tab, then its "Yeni proje" card (live, Dec 16)
+  async function yeniProjeAjan() {
+    const sekme = ilk(Y.projelerSekmesi) || ikonlu("grid_view", document, "[role=tab]")[0];
+    if (sekme && sekme.getAttribute("aria-selected") !== "true") { await tikla(sekme, "projects tab"); await uyu(rasgele(800, 1400)); }
+    const b = await bekleBul(() => ilk(Y.yeniProje), 8000, 300);
+    if (!b) throw new Hata("ui_drift", "no New project card on the home page");
+    await tikla(b, "new project");   // once only: a second press makes a second project
+    if (!(await bekleBul(projeKimligi, 20000))) throw new Hata("ui_drift", "the new project did not open");
+    await uyu(rasgele(2500, 4500));
+  }
+
+  // ---- one job in the new UI
+  async function gonderAjan(is) {
+    const p = projeKimligi();
+    if (location.pathname.replace(/\/$/, "") !== "/project/" + p) {   // a chat or tools page: back to the media grid
+      setTimeout(() => location.assign("https://flow.google.com/project/" + p), 300);
+      return { ok: false, sebep: "geri", ayrinti: "opening the project's media page" };
+    }
+    await kaplamalariKapat();
+    await engelleriKaldir();
+    if (ilk(S.kredi)) return { ok: false, sebep: "kredi", ayrinti: "Flow shows the not-enough-credits warning" };
+    const sorun = SAF.istemSorunu(is.prompt);
+    if (sorun) throw new Hata("ui_drift", sorun);
+    const tur = is.mode === "frames" ? "animate" : "video";
+    await besteciyiTemizle(tur);
+    await dogrudanMod(tur);
+    const fiyat = await ayarlaAjan(is);
+    if (is.max_kredi != null && fiyat == null) throw new Hata("ui_drift", "could not read Flow's credit quote (max_kredi is set)");
+    if (is.max_kredi != null && fiyat > Number(is.max_kredi))
+      return { ok: false, sebep: "price", ayrinti: `Flow asks ${fiyat} credits, the cap is ${is.max_kredi}` };
+    if (is.mode === "ingredients") await ogeleriEkle(is);
+    else if (is.mode === "frames") await kareEkleAjan(is);
+    else if (ekliOgeler().length) throw new Hata("ui_drift", "a reference is still attached to a text job");
+    await uyu(rasgele(2000, 5000));
+    await istemYaz(is.prompt);
+    await uyu(rasgele(3000, 6000) + (is.prompt.length / 100) * rasgele(600, 1000));   // read it over once
+    await engelleriKaldir();
+    // last look before Generate: without the chip the prompt would go to the agent instead
+    const pil = pilDugmesi() ? duz(metin(pilDugmesi())) : "";
+    if (!modCipi(tur)) throw new Hata("ui_drift", "the " + tur + " chip is gone: not sending the prompt to the agent");
+    const fark = SAF.pilFarki(pil, is);
+    if (fark.length) throw new Hata("ui_drift", `settings pill says "${pil}": ${fark.join(", ")}`);
+    if (is.kuru) {   // dry run: everything but Generate, then the composer is emptied again
+      const ozet = { arayuz: "ajan", pil, fiyat, mod: hangiMod(), ekler: ekliOgeler().length, ciptur: cipOzeti(), istem: duz(editor().innerText).slice(-80) };
+      await besteciyiTemizle(null);
+      return { ok: false, sebep: "kuru", ayrinti: JSON.stringify(ozet) };
+    }
+    const r = await uret(is, is.sonTarih);
+    return Object.assign(r, { fiyat, proje: projeKimligi(), arayuz: "ajan" });
+  }
+
+  // Frames in the new UI: /animate ("Animasyon ekle" chip) puts the classic Başlat/Bitir slots over the prompt (live,
+  // Dec 16; the "+" button is hidden then). The start frame goes into the first slot, uploaded from its picker, which
+  // is set to this project first (the picker remembers the last project it showed).
+  async function kareEkleAjan(is) {
+    const yol = is.yukle_frame || is.frame;
+    if (ekliOgeler().length) throw new Hata("ui_drift", "an old frame stays in the composer");
+    const bas = () => [...(besteci() || document).querySelectorAll(S.kareYeri)][0] || null;
+    if (!bas() || !bas().querySelector(S.bosCip)) throw new Hata("ui_drift", "no empty start-frame slot after /animate");
+    const buProje = projeBasligi();
+    const acici = async () => {
+      if (!seciciAcik()) {
+        const c = bas() && bas().querySelector(S.bosCip);
+        if (!c) throw new Hata("upload", "the start slot is no longer empty");
+        await tikla(c, "start frame slot");
+        if (!(await bekleBul(seciciAcik, 8000))) throw new Hata("ui_drift", "the frame picker did not open");
+      }
+      if (buProje) await projeSec(buProje);
+    };
+    await secicidenYukle([yol], acici);
+    await ciplerGelsin([yol], 1, acici, true);
+    if (ekliOgeler().length !== 1 || !bas() || bas().querySelector(S.bosCip)) throw new Hata("upload", "the picture is not in the start slot");
+    await kaplamalariKapat();
+  }
+
   // ---------------------------------------------------------------- one job
 
   async function izgaraAyari() {
     // once per page load: tile details on (progress on the tile), prompt box cleared on submit (live: both switches)
     if (window.__flowKopruIzgara) return;
+    if (arayuz() !== "klasik") return;   // new UI: both switches live in the Settings dialog (on); never opened here
     const t = ilk("button[aria-label='Ayarlar'], button[aria-label='Tile grid settings']") ||
       ikonlu(IKON.izgara, document, "button").find((b) => !b.closest("flow-prompt-box, form"));
     if (!t) { await olay("no tile grid settings button"); window.__flowKopruIzgara = true; return; }
@@ -714,6 +1034,7 @@
   }
 
   async function yeniProje() {
+    if (yeniAnaSayfa()) return await yeniProjeAjan();
     const kok = document.querySelector("flow-projects-page") || document;
     const b = bul(/new project|yeni proje/i, kok, "button")[0] || ikonlu("add", kok, "button")[0];
     if (!b) throw new Hata("ui_drift", "no New project button");
@@ -739,6 +1060,9 @@
       return { ok: false, sebep: "geri", ayrinti: "opening project " + is.project };
     }
     if (!projeKimligi()) await yeniProje();
+    const tur = await bekleBul(arayuz, 15000, 500);
+    if (!tur) throw new Hata("ui_drift", "neither the classic nor the new Flow composer is on the page");
+    if (tur === "ajan") return await gonderAjan(is);
     await kaplamalariKapat();
     await engelleriKaldir();
     await izgaraAyari();
@@ -783,11 +1107,12 @@
   window.__flowKopruTemizlik = async () => {
     try {
       try { localStorage.clear(); sessionStorage.clear(); } catch (e) { /* storage blocked: go on */ }
-      if (!document.querySelector("flow-projects-page")) {
+      const evde = () => document.querySelector("flow-projects-page") || yeniAnaSayfa();
+      if (!evde()) {
         const ev = ilk("button[aria-label='Ana Sayfa'], button[aria-label='Home']") || ikonlu("home", document, "button")[0];
-        if (ev) { await tikla(ev, "home"); await bekleBul(() => document.querySelector("flow-projects-page"), 10000); }
+        if (ev) { await tikla(ev, "home"); await bekleBul(evde, 10000); }
       }
-      if (!document.querySelector("flow-projects-page")) {
+      if (!evde()) {
         setTimeout(() => location.assign("https://flow.google.com/"), 400);
         return { asama: "ana sayfa yukleniyor" };
       }
@@ -804,7 +1129,15 @@
     try {
       const p = projeKimligi();
       const bitenler = videoKarolari().filter((k) => karoDurumu(k).durum === "done");
-      if (bitenler.length) {
+      if (bitenler.length && arayuz() === "ajan") {
+        const k = bitenler[Math.floor(Math.random() * Math.min(bitenler.length, 6))];
+        k.scrollIntoView({ block: "center", behavior: "instant" });
+        const r = k.getBoundingClientRect();
+        await sw({ t: "bagla" });
+        await sw({ t: "uzerine", x: r.left + r.width * rasgele(0.35, 0.65), y: r.top + r.height * rasgele(0.3, 0.6) });
+        await uyu(rasgele(4000, 9000));
+        out.izlendi = true;
+      } else if (bitenler.length) {
         const k = bitenler[Math.floor(Math.random() * Math.min(bitenler.length, 6))];
         const img = k.querySelector("img") || k;
         await tikla(img, "open a finished video");
@@ -862,7 +1195,7 @@
     const el = await bekleBul(() => ilk(secici), 8000);
     if (!el) throw new Hata("ui_drift", "no " + not + " field");
     await tikla(el, not);
-    await tus("a", 4, ["selectAll"]);
+    await tus("a", A.KOMUT_MOD, ["selectAll"]);
     await tus("Backspace", 0, ["deleteBackward"]);
     await uyu(rasgele(250, 500));
     await sw({ t: "yaz", metin: deger });
@@ -1125,7 +1458,46 @@
       if (el.scrollHeight > el.clientHeight + 4 && el.scrollHeight > best.scrollHeight) best = el;
     return best;
   };
+  // development: a compact outline of a part of the page with its nesting (tag.classes [attributes] "text"), for
+  // finding selectors from afar (flowq dene --adim kesif [--secici css] [--deger lines])
+  function iskelet(kok, satirlar, sinir, d = 0) {
+    if (!kok || satirlar.length >= sinir || d > 40) return;
+    if (kok.nodeType !== 1 || /^(SCRIPT|STYLE|svg|path|g|defs)$/i.test(kok.tagName)) return;
+    const st = getComputedStyle(kok);
+    if (st.display === "none") return;
+    const a = [];
+    for (const x of kok.attributes) {
+      if (/^(role|aria-(label|pressed|checked|selected|expanded|haspopup|disabled|busy)|type|name|id|href|placeholder|disabled|contenteditable|min|max|value|src)$/.test(x.name) ||
+        (x.name.startsWith("data-") && !x.name.startsWith("data-ng")))
+        a.push(x.name + "=" + JSON.stringify(x.value.slice(0, 70)));
+    }
+    if (kok.tagName === "INPUT") a.push("val=" + JSON.stringify(String(kok.value).slice(0, 40)));
+    const r = kok.getBoundingClientRect();
+    const kendi = [...kok.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent.trim()).filter(Boolean).join(" ").slice(0, 60);
+    const sinif = typeof kok.className === "string" ? kok.className.trim().split(/\s+/).filter((c) => c && !/^(ng-|mat-mdc-focus|cdk-focus)/.test(c)).slice(0, 4).join(".") : "";
+    satirlar.push("  ".repeat(d) + kok.tagName.toLowerCase() + (sinif ? "." + sinif : "") + (a.length ? " [" + a.join(" ") + "]" : "") +
+      (kendi ? ' "' + kendi + '"' : "") + (r.width < 2 || r.height < 2 ? " (hidden)" : ` @${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)}`));
+    for (const c of kok.children) iskelet(c, satirlar, sinir, d + 1);
+  }
+  function kesif(m) {
+    const sinir = Number(m.deger || 400);
+    const parca = (ad, el) => { if (!el) return { ad, yok: true }; const out = []; iskelet(el, out, sinir); return { ad, satirlar: out }; };
+    const out = { url: location.pathname, arayuz: arayuz(), proje: projeBasligi(), odak: A.odak(), mod: hangiMod(),
+      pil: pilDugmesi() ? duz(metin(pilDugmesi())) : null, ekler: ekliOgeler().length };
+    if (m.secici) { out.parcalar = [...document.querySelectorAll(m.secici)].filter(gorunur).slice(0, Number(m.sira || 3)).map((e, i) => parca(m.secici + "#" + i, e)); return out; }
+    out.parcalar = [parca("besteci", besteci()), ...[...document.querySelectorAll(".cdk-overlay-pane, [role=dialog]")].filter(gorunur).map((e, i) => parca("kaplama#" + i, e)),
+      ...videoKarolari().slice(0, 2).map((e, i) => parca("karo#" + i, e))];
+    return out;
+  }
+
   window.__flowKopruAdim = async (ad, m) => {   // development steps for `flowq dene --adim`
+    if (ad === "kesif") return kesif(m);
+    if (ad === "arayuz") return { arayuz: arayuz(), anaSayfa: yeniAnaSayfa(), proje: projeBasligi(), mod: hangiMod(), ekler: ekliOgeler().length };
+    if (ad === "ajanTemizle") { await besteciyiTemizle(m.deger || null); return { mod: hangiMod(), metin: duz(editor().innerText) }; }
+    if (ad === "ajanMod") { await dogrudanMod(m.deger || "video"); return { mod: hangiMod(), pil: pilDugmesi() ? duz(metin(pilDugmesi())) : null }; }
+    if (ad === "ajanAyarla") { const f = await ayarlaAjan(JSON.parse(m.deger)); return { fiyat: f, pil: pilDugmesi() ? duz(metin(pilDugmesi())) : null }; }
+    if (ad === "ajanProje") { const acik = seciciAcik(); if (!acik) { const b = besteciDugmeleri().find((x) => x.matches(S.ekle)); if (b) { await tikla(b, "add ingredients"); await bekleBul(seciciAcik, 8000); } }
+      if (m.deger) await projeSec(m.deger); return { secili: secilenProje(), acik: seciciAcik() }; }
     if (ad === "uzerine") {
       const el = [...document.querySelectorAll(m.secici)].filter(gorunur)[Number(m.sira || 0)];
       const r = el.getBoundingClientRect();
@@ -1148,7 +1520,7 @@
       const el = [...document.querySelectorAll(m.secici)].filter(gorunur)[Number(m.sira || 0)];
       if (!el) return { hata: "nothing matches " + m.secici };
       await tikla(el, "field");
-      await tus("a", 4, ["selectAll"]);
+      await tus("a", A.KOMUT_MOD, ["selectAll"]);
       await tus("Backspace", 0, ["deleteBackward"]);
       await sw({ t: "yaz", metin: m.deger });
       await uyu(400);

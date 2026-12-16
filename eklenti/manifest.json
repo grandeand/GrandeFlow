@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "GrandeFlow",
-  "version": "0.3.7",
+  "version": "0.4.0",
   "description": "Takes video jobs from the local flowq service and enters them in Google Flow's own page like a person.",
   "minimum_chrome_version": "120",
   "permissions": [
@@ -26,6 +26,7 @@
       ],
       "js": [
         "icerik.js",
+        "saf.js",
         "is.js"
       ],
       "run_at": "document_idle",

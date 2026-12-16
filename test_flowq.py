@@ -39,6 +39,31 @@ class Kuyruk(unittest.TestCase):
             self.assertIn(part, msg)
         self.assertEqual(self.q.kuyruk_oku()["isler"], {})
 
+    def test_prompt_and_character_project_rules(self):
+        with self.assertRaises(SystemExit) as e:
+            self.isler([{"id": "a", "prompt": "meet me @ the bar"}, {"id": "b", "prompt": " /video a cat"},
+                        {"id": "c", "mode": "ingredients", "refs": [self.png], "prompt": "p", "karakter_projesi": "Cast Room"}])
+        msg = str(e.exception)
+        for part in ("a: the prompt holds '@'", "b: the prompt starts with '/'", "c: karakter_projesi without karakterler"):
+            self.assertIn(part, msg)
+        self.isler([{"id": "d", "mode": "ingredients", "prompt": "open 24/7", "karakterler": ["Nadya"],
+                     "karakter_projesi": "  Cast   Room v4 "}, {"id": "e", "prompt": "p"}])
+        k = self.q.kuyruk_oku()["isler"]
+        self.assertEqual(k["d"]["karakter_projesi"], "Cast Room v4")
+        self.assertIsNone(k["e"]["karakter_projesi"])
+        self.assertEqual(self.q.al()["is"]["karakter_projesi"], "Cast Room v4")   # handed to the extension
+
+    def test_extension_pure_helpers(self):
+        """eklenti/saf.js through node (skipped where node is missing, e.g. the Mac mini)."""
+        import shutil
+        import subprocess
+        node = shutil.which("node") or shutil.which("nodejs")
+        if not node:
+            self.skipTest("node is not installed")
+        d = os.path.dirname(os.path.abspath(__file__))
+        r = subprocess.run([node, os.path.join(d, "test_saf.js")], cwd=d, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
     def test_character_setup_command(self):
         kayit = os.path.join(self.tmp, "karakter.json")
         argv = sys.argv
@@ -210,13 +235,16 @@ class Kuyruk(unittest.TestCase):
         self.q.AYAR.update(eszamanli=3, ara_min=0, ara_max=0)
         pid = "33333333-3333-4333-8333-333333333333"
         self.isler([{"id": f"j{i}", "prompt": "p", "project": pid} for i in range(4)])
-        self.isler([{"id": "c1", "mode": "ingredients", "prompt": "p", "project": pid, "karakterler": ["E1"]}])
+        self.isler([{"id": "c1", "mode": "ingredients", "prompt": "p", "project": pid, "karakterler": ["E1"]},
+                    {"id": "c2", "mode": "ingredients", "prompt": "p", "project": pid, "karakterler": ["E1"],
+                     "karakter_projesi": "Cast"}])
         self.q.al(); self.q.bildir("j0", "submitted")
         self.q.al(); self.q.bildir("j1", "failed", "unusual_activity", "refused")
         k = self.q.kuyruk_oku()
         self.assertEqual(k["kurtarma"]["adim"], 1)
         self.assertIsNone(k["isler"]["j2"]["project"])                 # the queue moves to a fresh project
         self.assertEqual(k["isler"]["c1"]["project"], pid)             # a job with characters stays with them
+        self.assertIsNone(k["isler"]["c2"]["project"])                 # unless it picks them from a named project
         b = self.q.bekleme_oku()
         self.assertTrue(14 * 60 < b["bitis"] - time.time() <= 15 * 60)  # 15 min first
         self.assertEqual(self.q.al()["neden"], "bekleme")              # j0 still in flight: no cleanup yet

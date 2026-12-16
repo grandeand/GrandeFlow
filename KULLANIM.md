@@ -45,8 +45,10 @@ Bir liste ya da `{"defaults": {...}, "isler": [...]}`. Göreli yollar iş dosyas
 |---|---|
 | `id` | benzersiz, `A-Z a-z 0-9 . _ -` |
 | `mode` | `text` · `ingredients` (+ `refs`: 1-6 görsel) · `frames` (+ `frame`: başlangıç karesi) |
-| `prompt` | istem |
-| `karakterler` | yalnız `ingredients`: projede kurulu Flow karakterlerinin adları (ör. `["Leo"]`), Karakterler sekmesinden adla seçilir, fotoğrafı ayrıca yüklenmez; `refs` ile birlikte en çok 6. Frames ve metin işinde reddedilir |
+| `prompt` | istem; `@` içeremez ve `/` ile başlayamaz (Flow'un yazı kutusu bunlarda öğe seçiciyi ya da komut listesini açar), `flowq add` reddeder |
+| `karakterler` | yalnız `ingredients`: Flow karakterlerinin adları (ör. `["Leo"]`), seçicinin Karakterler bölümünden adla seçilir, fotoğrafı ayrıca yüklenmez; `refs` ile birlikte en çok 6. Frames ve metin işinde reddedilir |
+| `karakter_projesi` | karakterler işin kendi projesinde değilse, kuruldukları projenin Flow'daki adı (ör. `"Oyuncular"`). Yalnız yeni arayüzde: seçicinin sol üstündeki proje listesinden o proje seçilir. Bu alanı taşıyan iş "unusual activity" kurtarmasında yeni projeye taşınabilir |
+| `kuru` | `true`: deneme; her şey yapılır (mod, ayarlar, fiyat, öğeler, istem) ama "Oluşturmaya başla"ya basılmaz, yazı kutusu yeniden boşaltılır. İş `failed` / `kuru` olur, `ayrinti`'de ne gördüğü yazar. Kredi gitmez |
 | `model` | `omni-1.2-flash` (varsayılan), `veo-3.1-lite` |
 | `aspect` · `res` · `sec` · `count` | `9:16` · `360p`/`720p` · 3-15 · 1-4 |
 | `indir` | `orijinal` (üretilen çözünürlük), `720p` (Flow'un yükseltmesi; VEO Automation'ın yaptığı) ya da `kaynak` (menüye girmeden karodaki videonun kaynağı; oynatıcının küçültülmüş kopyası, yalnız deneme için) |
@@ -56,6 +58,32 @@ Bir liste ya da `{"defaults": {...}, "isler": [...]}`. Göreli yollar iş dosyas
 | `max_kredi` | Flow'un panelde gösterdiği fiyat bunu aşarsa gönderilmez (`price`) |
 
 İndirilen her dosya önce `~/Downloads/flow-kopru/<id>/` altına iner. Servis onu `hedef`e taşır ve `log`a bir satır yazar: `{"kind": "gen", "id", "take", "count", "profile", "sec", "exit", "sebep", "files", "sent_at", "prompt", "refs", "frame", "price", "source": "flow-kopru"}`. `exit` 0 başarı demek. Diğer kodlar: 10 unusual_activity, 12 too_quickly, 20 unsafe, 30 ui_drift, 31 upload, 32 download, 41 kredi, 42 consent, 43 dogrulama, 45 price, 124 timeout.
+
+## Yeni Flow arayüzü (Aralık 2026)
+
+Google 15-16 Aralık'ta Ultra hesabı yeni arayüze geçirdi (Ayarlar > Genel > "Yeni Flow ajanını kullan"; bu anahtar Grande'nindir, eklenti ona hiç dokunmaz). Alttaki eski üretim çubuğu yok; proje sayfasında Flow ajanının tek bir yazı kutusu var. Eklenti 0.4.0'dan beri sayfaya bakıp hangi arayüzün açık olduğunu kendisi anlar. Yeni arayüzün işaretleri: "Agent settings" düğmesi, sol sütunda proje gezintisi ("Projede gezinme") ve sohbet bağlantısı, doğrudan modda komut çipi ve ayar hapı. Bunların hiçbiri yokken eski çubuğun ayar çipi varsa eski arayüz sayılır. Yalnız ayar düğmesine bakmak yetmez: yeni arayüzde `/video` sonrası ajan düğmesi kayboluyor, ayar hapı da eski "Ayarlar tetikleyicisi" adını taşıyor (canlı, 16 Aralık). Hiçbiri yoksa iş `ui_drift` ile düşer. Ücretsiz hesaplar eski arayüzdeyse eski yol aynen çalışır.
+
+Yeni arayüzde iş hiçbir zaman ajana gitmez; Flow'un "Direct generation · skips agent" yolu kullanılır:
+
+1. Yazı kutusu boşaltılır ("İstemi temizle" düğmesi; kalan yazı yalnız odak kutudayken seçilip silinir).
+2. Kutuya `/` yazılır, açılan listeden `/video` (`frames` işinde `/animate`, başlangıç ve bitiş kareleri) seçilir. Kutuda "Video" (ya da "Animasyon ekle") çipi belirir. Flow'un "İstemi temizle" düğmesi bu çipi de kaldırır; bu yüzden çip temizlikten sonra seçilir.
+3. Çipin yanındaki ayar hapına ("Omni 1.2 Flash ▯ 4 sn. x1") basılır; açılan panelde en-boy, model, çözünürlük, süre ve çıktı sayısı işe göre seçilir, panelin altındaki fiyat ("Üretme işlemi için 4 kredi kullanılır") okunur. `max_kredi` verilmişse fiyat okunamadığında da iş gönderilmez (eski arayüzde okunamayan fiyat engel değildi). Panel eski panelin mod satırları çıkarılmış hâli. Omni'de süre kaydırıcıdır. Veo 3.1 Lite'ta süre 4/6/8 sn düğmeleridir ve çözünürlük satırı yoktur; Veo işinde `res` 720p olmalı. Canlı fiyatlar: Omni 1.2 Flash 360p 4 sn x1 = 4 kredi, 720p 6 sn x2 = 36, Veo 3.1 Lite 4 sn x1 = 5.
+4. Öğeler: "+" seçiciyi açar. Referanslar işin kendi projesine yüklenir ve oradan seçilir; karakterler `karakter_projesi` verilmişse o projenin Karakterler bölümünden seçilir. Seçicinin sol üstünde proje listesi var ("Proje seçin"); son bakılan projeyi hatırladığı için proje her açılışta yeniden seçilir. `frames` işinde `/animate` kutunun üstüne eski Başlat/Bitir yuvalarını koyar ("+" gizlenir); başlangıç karesi Başlat yuvasının seçicisinden ("Çerçeve resmi seçin") işin projesine yüklenip seçilir.
+5. İstem yazılır. "Oluşturmaya başla"dan hemen önce bir kez daha bakılır: çip yerinde mi, hap işin süresini, sayısını ve modelini mi gösteriyor. Değilse basılmaz (çipsiz istem ajana giderdi).
+
+İş projenin medya sayfasından (`/project/<id>`) gönderilir; sohbet sayfasındaysa önce oraya dönülür. İlk doğrudan üretim projede bir sohbet açar (Sohbetler altında istemden adlanan bir kayıt, kutunun üstünde "Sohbeti değiştir"); sonraki işler aynı sohbete düşer. Karo ızgarası, karonun ⋮ menüsü ve İndir alt menüsü ("360p Orijinal boyut", "720p Yükseltilmiş") eski arayüzle aynı; indirme ve sahiplik takibi değişmedi.
+
+Canlı test (16 Aralık, Ultra hesap, yeni proje, Omni 1.2 Flash 360p 4 sn x1, her biri 4 kredi): metinden video, başka bir projedeki karakterle ingredients (`karakter_projesi`) ve başlangıç kareli frames gönderildi, indi, üçü de High profil 360x640 4,0 sn. Önce üç `kuru` deneme kredisiz geçti. `karakter-kur` yeni arayüzde değişmeden çalışıyor (yeni karakter sayfası ve `--oku` denendi).
+
+Ek korumalar:
+
+- **Silme tuşu:** Yeni arayüzde ızgarada bir medya seçiliyken Backspace/Delete onu çöp kutusuna taşıyor (16 Aralık'ta bir öğe böyle gitti, "Geri al" ile döndü). Eklenti Backspace, Delete ve "tümünü seç"i yalnız odak bir yazı alanındayken gönderir; servis çalışanı da bu onay olmadan gelen silme tuşunu reddeder. `flowq dene --tus Backspace` de aynı kurala uyar.
+- **Ayarlar penceresi açılmaz:** Eski arayüzdeki "Ayarlar" karo ızgarası menüsüydü; yeni arayüzde aynı adlı düğme ajan anahtarının bulunduğu pencereyi açıyor. Eklenti yeni arayüzde o düğmeye hiç basmaz ("Kart ayrıntılarını göster" ve "Gönderirken istemi temizle" zaten açık).
+- **Tanıtım pencereleri:** "Flow'daki yenilikler" adımları "Atla"yla, değişiklik günlüğü "Başlayın"la kapatılır.
+- **Yeni proje:** Ana sayfada Projeler sekmesi, sonra "Yeni proje" kartı (ana sayfanın "+ Yükle" düğmesine asla basılmaz).
+- **Mola:** Yeni arayüzde biten bir karoya tıklanmaz (tık medyayı seçer), üzerine gelinip önizlemesi izlenir.
+
+Uzaktan bakmak için: `flowq dene --adim arayuz` (hangi arayüz, açık mod, proje adı), `--adim kesif [--secici css] [--deger satır]` (yazı kutusunun, açık panellerin ve ilk karoların iç içe dökümü), `--adim ajanTemizle`, `--adim ajanMod --deger video|animate`, `--adim ajanAyarla --deger '{"aspect":"9:16","model":"omni-1.2-flash","sec":4,"res":"360p","count":1}'`, `--adim ajanProje --deger "<proje adı>"`. Hiçbiri üretim başlatmaz.
 
 ## Durumlar ve engeller
 
@@ -79,7 +107,7 @@ FLOWQ_DIR=durum-hesap2 ./flowq karakter-kur --ad Mira --foto /mutlak/mira-portre
 FLOWQ_DIR=durum-hesap2 ./flowq karakter-kur --oku --kimlik <karakter kimliği> --proje <id>   # geri oku
 ```
 
-Ad, işlerin `karakterler` alanında bu adla seçilir (harf, rakam, boşluk, `. _ -`). Sesler Flow'un hazır listesindendir (Achernar, Despina, Enceladus, Fenrir, Gacrux…). Bir karakter 1-2 dk sürer; komut en çok 330 sn bekler. Aynı adı iki kez kurma: Flow ikinci bir karakter açar.
+Ad, işlerin `karakterler` alanında bu adla seçilir (harf, rakam, boşluk, `. _ -`). Yeni Flow arayüzünde seçici başka projelerin öğelerini de gösteriyor: karakter başka bir projedeyse işe `"karakter_projesi": "<o projenin başlığı>"` yazılır, eklenti seçicinin proje listesinden o projeyi seçip karakteri oradan ekler. Klasik arayüzde bu alan reddedilir (karakter işin projesinde olmalı). Sesler Flow'un hazır listesindendir (Achernar, Despina, Enceladus, Fenrir, Gacrux…). Bir karakter 1-2 dk sürer; komut en çok 330 sn bekler. Aynı adı iki kez kurma: Flow ikinci bir karakter açar.
 
 ### Ses: hazır, kayıtlı ya da özel
 
@@ -124,9 +152,9 @@ open -na "Google Chrome" --args --user-data-dir=$HOME/flow-profilleri/hesap2 --n
 ## Arıza ararken
 
 - `./flowq goz` Flow sekmesinin ekran görüntüsünü alır, `./flowq dom [--secici css]` sayfanın düğme ve etiket dökümünü çıkarır. İkisi de `durum/goz/` altına yazar.
-- `./flowq dene --tikla 'ikon:videocam' | --tus Escape | --adim fiyat` tek adım çalıştırır ve dökümü döner.
+- `./flowq dene --tikla 'ikon:videocam' | --tus Escape | --adim fiyat` tek adım çalıştırır ve dökümü döner. Yeni arayüzün adımları yukarıda.
 - `durum/olaylar.jsonl` servis, eklenti ve iş olaylarının zaman sıralı kaydıdır.
-- Testler: `python3 -m unittest test_flowq`.
+- Testler: `python3 -m unittest test_flowq`. Eklentinin saf yardımcıları (`eklenti/saf.js`) `node test_saf.js` ile sınanır; `test_flowq` node kuruluysa onu da çalıştırır (Mac mini'de node yok, orada atlanır).
 
 ## Kabul testi
 

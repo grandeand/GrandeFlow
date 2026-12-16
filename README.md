@@ -48,6 +48,7 @@ Making a short film or a series in Flow means dozens of clips, each with the sam
 |  |  |
 |---|---|
 | **Three modes** | `text`, `ingredients` (1-6 reference images and/or Flow characters), `frames` (start from a picture, great for chaining shots) |
+| **Both Flow designs** | detects the classic bottom bar or the December 2026 agent composer; in the new one jobs go through Flow's direct `/video` and `/animate` commands, never through the agent, and delete keys are only sent while a text field has the focus |
 | **Original quality** | downloads only through Flow's Download menu, never the player's smaller preview copy |
 | **Right file, right job** | takes are matched by media id, files de-duplicated by sha1, named `<clip>-<take>.mp4` |
 | **Price cap** | `max_kredi` per job: if Flow asks for more credits, nothing is sent |
@@ -108,6 +109,8 @@ A list of jobs, or `{"defaults": {...}, "isler": [...]}`. Relative paths are rel
 | `clip` · `take` · `ad` | file name `<clip>-<take>.mp4`, else `<ad>` or `<id>` |
 | `indir` | `orijinal` (generated size, default) · `720p` (Flow's upscale) · `kaynak` (player preview, testing only) |
 | `project` | Flow project id; otherwise the open project, else a new one |
+| `karakterler` · `karakter_projesi` | Flow character names (ingredients) · the title of the project they live in, when it is another one (new Flow design only) |
+| `kuru` | dry run: everything except pressing Generate, no credits |
 | `max_kredi` | refuse if Flow shows a higher price |
 
 Exit codes in the log: `0` ok · `10` unusual activity · `12` too quickly · `20` unsafe · `30` UI changed · `31` upload · `32` download · `41` no credits · `42` consent · `43` sign-in check · `45` price cap · `124` timeout.
@@ -122,7 +125,7 @@ Exit codes in the log: `0` ok · `10` unusual activity · `12` too quickly · `2
 
 ## Docs
 
-Full guide and changelog (Turkish): [`KULLANIM.md`](KULLANIM.md) · [`SURUM.md`](SURUM.md). Tests: `python3 -m unittest test_flowq`.
+Full guide and changelog (Turkish): [`KULLANIM.md`](KULLANIM.md) · [`SURUM.md`](SURUM.md). Tests: `python3 -m unittest test_flowq` (runs `node test_saf.js` too when node is installed).
 
 ## Thanks
 
