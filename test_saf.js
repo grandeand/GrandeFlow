@@ -8,7 +8,6 @@ const testler = {
     assert.equal(saf.arayuzTuru({ sohbetLink: true, ayarTetik: true }), "ajan");
     // live, Dec 16: after a direct /video the agent button is gone and the pill is the classic settings trigger
     assert.equal(saf.arayuzTuru({ dogrudan: true, ayarTetik: true }), "ajan");
-    assert.equal(saf.arayuzTuru({ ajanRay: true, ayarTetik: true }), "ajan");
     assert.equal(saf.arayuzTuru({ ayarTetik: true }), "klasik");
     assert.equal(saf.arayuzTuru({}), null);
     assert.equal(saf.arayuzTuru(null), null);

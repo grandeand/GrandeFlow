@@ -735,7 +735,6 @@
     ajanAyar: 'button[aria-label^="Agent settings"], button[aria-label^="Ajan ayarları"]',                    // live
     sohbetLink: 'a[href*="/project/"][href*="/chat/"]',                                                        // live: /chat/new, then /chat/<id>
     dogrudan: "flow-direct-command-chip, .direct-settings-summary, flow-agent-settings-popover",                // live
-    ajanRay: "mat-nav-list[aria-label='Projede gezinme'], mat-nav-list[aria-label='Project navigation']",      // live
     komutSecenek: "button.direct-command-option, .direct-command-options [role=option]",                       // live
     anaSekmeler: ".home-tabs-bar, [role=tablist][aria-label='Ana sayfa bölümleri']",                         // live
     projelerSekmesi: "[role=tab][id$='-tab-projects']",                                                        // live
@@ -751,7 +750,7 @@
 
   function arayuz() {
     return SAF.arayuzTuru({ ajanAyar: !!ilk(Y.ajanAyar), sohbetLink: !!document.querySelector(Y.sohbetLink),
-      dogrudan: !!document.querySelector(Y.dogrudan), ajanRay: !!document.querySelector(Y.ajanRay), ayarTetik: !!ilk(S.ayar) });
+      dogrudan: !!document.querySelector(Y.dogrudan), ayarTetik: !!ilk(S.ayar) });
   }
   const yeniAnaSayfa = () => !projeKimligi() && !!document.querySelector(Y.anaSekmeler);
   const projeBasligi = () => { const i = document.querySelector(Y.railBaslik); return i ? duz(i.value) : ""; };
@@ -1018,8 +1017,10 @@
     // once per page load: tile details on (progress on the tile), prompt box cleared on submit (live: both switches)
     if (window.__flowKopruIzgara) return;
     if (arayuz() !== "klasik") return;   // new UI: both switches live in the Settings dialog (on); never opened here
-    const t = ilk("button[aria-label='Ayarlar'], button[aria-label='Tile grid settings']") ||
-      ikonlu(IKON.izgara, document, "button").find((b) => !b.closest("flow-prompt-box, form"));
+    // the classic grid-settings button opens a menu (aria-haspopup="menu"); the new UI's "Ayarlar" button, same name
+    // and icon, opens the dialog with the agent switch and has no aria-haspopup: never that one (live, Dec 16)
+    const t = ilk("button[aria-label='Ayarlar'][aria-haspopup='menu'], button[aria-label='Tile grid settings'][aria-haspopup='menu']") ||
+      ikonlu(IKON.izgara, document, "button").find((b) => !b.closest("flow-prompt-box, form") && b.getAttribute("aria-haspopup") === "menu");
     if (!t) { await olay("no tile grid settings button"); window.__flowKopruIzgara = true; return; }
     await tikla(t, "tile grid settings");
     const menu = await bekleBul(() => ilk("[role=menu]"), 3000);

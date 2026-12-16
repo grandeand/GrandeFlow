@@ -61,7 +61,7 @@ Bir liste ya da `{"defaults": {...}, "isler": [...]}`. Göreli yollar iş dosyas
 
 ## Yeni Flow arayüzü (Aralık 2026)
 
-Google 15-16 Aralık'ta Ultra hesabı yeni arayüze geçirdi (Ayarlar > Genel > "Yeni Flow ajanını kullan"; bu anahtar Grande'nindir, eklenti ona hiç dokunmaz). Alttaki eski üretim çubuğu yok; proje sayfasında Flow ajanının tek bir yazı kutusu var. Eklenti 0.4.0'dan beri sayfaya bakıp hangi arayüzün açık olduğunu kendisi anlar. Yeni arayüzün işaretleri: "Agent settings" düğmesi, sol sütunda proje gezintisi ("Projede gezinme") ve sohbet bağlantısı, doğrudan modda komut çipi ve ayar hapı. Bunların hiçbiri yokken eski çubuğun ayar çipi varsa eski arayüz sayılır. Yalnız ayar düğmesine bakmak yetmez: yeni arayüzde `/video` sonrası ajan düğmesi kayboluyor, ayar hapı da eski "Ayarlar tetikleyicisi" adını taşıyor (canlı, 16 Aralık). Hiçbiri yoksa iş `ui_drift` ile düşer. Ücretsiz hesaplar eski arayüzdeyse eski yol aynen çalışır.
+Google 15-16 Aralık'ta Ultra hesabı yeni arayüze geçirdi (Ayarlar > Genel > "Yeni Flow ajanını kullan"; bu anahtar Grande'nindir, eklenti ona hiç dokunmaz). Alttaki eski üretim çubuğu yok; proje sayfasında Flow ajanının tek bir yazı kutusu var. Eklenti 0.4.0'dan beri sayfaya bakıp hangi arayüzün açık olduğunu kendisi anlar. Yeni arayüzün işaretleri: "Agent settings" düğmesi, sol sütunda bir sohbet bağlantısı, doğrudan modda komut çipi ve ayar hapı (sol sütunun kendisi işaret değil; eski arayüzde de var). Bunların hiçbiri yokken eski çubuğun ayar çipi varsa eski arayüz sayılır. Yalnız ayar düğmesine bakmak yetmez: yeni arayüzde `/video` sonrası ajan düğmesi kayboluyor, ayar hapı da eski "Ayarlar tetikleyicisi" adını taşıyor (canlı, 16 Aralık). Hiçbiri yoksa iş `ui_drift` ile düşer. Ücretsiz hesaplar eski arayüzdeyse eski yol aynen çalışır.
 
 Yeni arayüzde iş hiçbir zaman ajana gitmez; Flow'un "Direct generation · skips agent" yolu kullanılır:
 
@@ -73,12 +73,12 @@ Yeni arayüzde iş hiçbir zaman ajana gitmez; Flow'un "Direct generation · ski
 
 İş projenin medya sayfasından (`/project/<id>`) gönderilir; sohbet sayfasındaysa önce oraya dönülür. İlk doğrudan üretim projede bir sohbet açar (Sohbetler altında istemden adlanan bir kayıt, kutunun üstünde "Sohbeti değiştir"); sonraki işler aynı sohbete düşer. Karo ızgarası, karonun ⋮ menüsü ve İndir alt menüsü ("360p Orijinal boyut", "720p Yükseltilmiş") eski arayüzle aynı; indirme ve sahiplik takibi değişmedi.
 
-Canlı test (16 Aralık, Ultra hesap, yeni proje, Omni 1.2 Flash 360p 4 sn x1, her biri 4 kredi): metinden video, başka bir projedeki karakterle ingredients (`karakter_projesi`) ve başlangıç kareli frames gönderildi, indi, üçü de High profil 360x640 4,0 sn. Önce üç `kuru` deneme kredisiz geçti. `karakter-kur` yeni arayüzde değişmeden çalışıyor (yeni karakter sayfası ve `--oku` denendi).
+Canlı test (16 Aralık, Ultra hesap, yeni proje, Omni 1.2 Flash 360p 4 sn x1, her biri 4 kredi): metinden video, başka bir projedeki karakterle ingredients (`karakter_projesi`) ve başlangıç kareli frames gönderildi, indi, üçü de High profil 360x640 4,0 sn. Önce dört `kuru` deneme kredisiz geçti (biri iki yüklenen referans artı başka projedeki karakterle). `karakter-kur` yeni arayüzde değişmeden çalışıyor (yeni karakter sayfası ve `--oku` denendi).
 
 Ek korumalar:
 
 - **Silme tuşu:** Yeni arayüzde ızgarada bir medya seçiliyken Backspace/Delete onu çöp kutusuna taşıyor (16 Aralık'ta bir öğe böyle gitti, "Geri al" ile döndü). Eklenti Backspace, Delete ve "tümünü seç"i yalnız odak bir yazı alanındayken gönderir; servis çalışanı da bu onay olmadan gelen silme tuşunu reddeder. `flowq dene --tus Backspace` de aynı kurala uyar.
-- **Ayarlar penceresi açılmaz:** Eski arayüzdeki "Ayarlar" karo ızgarası menüsüydü; yeni arayüzde aynı adlı düğme ajan anahtarının bulunduğu pencereyi açıyor. Eklenti yeni arayüzde o düğmeye hiç basmaz ("Kart ayrıntılarını göster" ve "Gönderirken istemi temizle" zaten açık).
+- **Ayarlar penceresi açılmaz:** Eski arayüzdeki "Ayarlar" karo ızgarası menüsüydü (`aria-haspopup="menu"`); yeni arayüzde aynı adlı ve aynı simgeli düğme ajan anahtarının bulunduğu pencereyi açıyor. Eklenti yeni arayüzde o düğmeye hiç basmaz ("Kart ayrıntılarını göster" ve "Gönderirken istemi temizle" zaten açık). Eski yol da yalnız menü açan "Ayarlar"a basar; arayüz yanlış tanınsa bile pencere açılmaz.
 - **Tanıtım pencereleri:** "Flow'daki yenilikler" adımları "Atla"yla, değişiklik günlüğü "Başlayın"la kapatılır.
 - **Yeni proje:** Ana sayfada Projeler sekmesi, sonra "Yeni proje" kartı (ana sayfanın "+ Yükle" düğmesine asla basılmaz).
 - **Mola:** Yeni arayüzde biten bir karoya tıklanmaz (tık medyayı seçer), üzerine gelinip önizlemesi izlenir.

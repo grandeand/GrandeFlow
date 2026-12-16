@@ -4,13 +4,14 @@
   const duz = (s) => String(s == null ? "" : s).replace(/\s+/g, " ").trim();
 
   // Which Flow UI a page outline shows. The redesigned one (Dec 2026) has an agent composer ("Agent settings, ..."
-  // button), a project rail ("Projede gezinme") with a chat link, and in direct mode a command chip and a settings
-  // pill that reuses the classic "settings trigger" button. So the settings trigger alone means classic only when no
-  // mark of the new design is on the page (live, Dec 16: after a direct /video the agent button is gone, the chat
-  // link points at that chat instead of /chat/new, and the trigger is there). null: neither (loading, home page).
+  // button), a chat link in its rail, and in direct mode a command chip and a settings pill that reuses the classic
+  // "settings trigger" button. So the settings trigger alone means classic only when no mark of the new design is on
+  // the page (live, Dec 16: after a direct /video the agent button is gone, the chat link points at that chat
+  // instead of /chat/new, and the trigger is there). The rail itself ("Projede gezinme") is no mark: the classic
+  // page has it too (Nov 27 outlines). null: neither (loading, home page).
   function arayuzTuru(i) {
     if (!i) return null;
-    if (i.ajanAyar || i.sohbetLink || i.dogrudan || i.ajanRay) return "ajan";
+    if (i.ajanAyar || i.sohbetLink || i.dogrudan) return "ajan";
     if (i.ayarTetik) return "klasik";
     return null;
   }
